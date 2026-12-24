@@ -154,3 +154,183 @@ export const fetchDexPoolData = async (tokens = TOKEN_LIST) => {
   const poolsByKey = {};
 
   await Promise.all(
+    dexTokens.map(async (token) => {
+      const key = token.id || `${token.chainId}:${token.address.toLowerCase()}`;
+      if (typeof token.fixedPrice === 'number') {
+        poolsByKey[key] = {
+          priceUsd: token.fixedPrice,
+          liquidityUsd: 0,
+          pairAddress: null,
+          dexId: 'fixed'
+        };
+        return;
+      }
+      try {
+        const res = await fetch(
+          `https://api.dexscreener.com/latest/dex/tokens/${token.address}`
+        );
+        const json = await res.json();
+        const pairs = Array.isArray(json?.pairs) ? json.pairs : [];
+        const matchingPairs = pairs
+          .filter(p => p.chainId === token.chainSlug)
+          .sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+
+        const best = matchingPairs[0];
+        poolsByKey[key] = {
+          priceUsd: best ? parseFloat(best.priceUsd || 0) : null,
+          liquidityUsd: best ? Number(best.liquidity?.usd || 0) : 0,
+          pairAddress: best?.pairAddress || null,
+          dexId: best?.dexId || null
+        };
+      } catch (err) {
+        console.error(`DexScreener fetch failed for ${token.address}:`, err);
+        poolsByKey[key] = { priceUsd: null, liquidityUsd: 0, pairAddress: null, dexId: null };
+      }
+    })
+  );
+
+  return poolsByKey;
+};
+
+// Live Prices ගන්නා function එක (Binance API + fixedPrice / DexScreener fallback)
+export const fetchLivePrices = async () => {
+  const prices = {};
+  try {
+    const response = await fetch('https://api.binance.com/api/v3/ticker/price');
+    const data = await response.json();
+    TOKEN_LIST.forEach(token => {
+      const key = token.id || token.symbol;
+      if (!token.binanceSymbol) return;
+      const pair = `${token.binanceSymbol}USDT`;
+      const found = data.find(item => item.symbol === pair);
+      if (found) {
+        prices[key] = parseFloat(found.price);
+        if (!prices[token.symbol]) prices[token.symbol] = parseFloat(found.price);
+      } else if (token.symbol === 'USDT' || token.symbol === 'USDC' || token.symbol === 'DAI') {
+        prices[key] = 1;
+      } else {
+        prices[key] = 0.01;
+      }
+    });
+  } catch (error) {
+    console.error("Error fetching live prices:", error);
+  }
+
+  // Contract-backed USDT.z variants සඳහා fixedPrice (තිබේ නම්) හෝ DexScreener pool price ගන්නවා
+  const poolData = await fetchDexPoolData(TOKEN_LIST);
+  TOKEN_LIST.forEach(token => {
+    if (token.symbol !== 'USDT.z') return;
+    const key = token.id || `${token.chainId}:${token.address.toLowerCase()}`;
+    if (typeof token.fixedPrice === 'number') {
+      prices[key] = token.fixedPrice;
+      prices[`pool:${key}`] = poolData[key] || {
+        priceUsd: token.fixedPrice,
+        liquidityUsd: 0,
+        pairAddress: null,
+        dexId: 'fixed'
+      };
+      return;
+    }
+    const pool = poolData[key];
+    prices[key] = pool?.priceUsd ?? null;
+    prices[`pool:${key}`] = pool;
+  });
+
+  return prices;
+};
+
+// Pools සඳහා Mock Data (අලුත් කරපු එක)
+export const MOCK_POOLS = [
+  { 
+    rank: 1, 
+    pair: 'RLUSD/USDS', 
+    version: 'v4 · 0.0005%', 
+    tvl: '$50.0M', 
+    vol1d: '$166.9M', 
+    vol30d: '$627.4M', 
+    ratio: '3.34', 
+    apr: '0.61%', 
+    icons: [
+      'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040', 
+      'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040'
+    ] 
+  },
+  { 
+    rank: 2, 
+    pair: 'USDC/USDT', 
+    version: 'v4 · Dynamic', 
+    tvl: '$5.8M', 
+    vol1d: '$78.3M', 
+    vol30d: '$2.9B', 
+    ratio: '13.41', 
+    apr: '3.82%', 
+    icons: [
+      'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040', 
+      'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+    ] 
+  },
+  { 
+    rank: 3, 
+    pair: 'ETH/USDC', 
+    version: 'v3 · 0.01%', 
+    tvl: '$13.1M', 
+    vol1d: '$73.2M', 
+    vol30d: '$6.8B', 
+    ratio: '5.59', 
+    apr: '15.29%', 
+    icons: [
+      'https://cryptologos.cc/logos/ethereum-eth-logo.png?v=040', 
+      'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040'
+    ] 
+  },
+  { 
+    rank: 4, 
+    pair: 'ETH/USDC', 
+    version: 'v4 · 0.05%', 
+    tvl: '$5.7M', 
+    vol1d: '$49.1M', 
+    vol30d: '$127.5M', 
+    ratio: '8.56', 
+    apr: '156.32%', 
+    icons: [
+      'https://cryptologos.cc/logos/ethereum-eth-logo.png?v=040', 
+      'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040'
+    ] 
+  },
+  { 
+    rank: 5, 
+    pair: 'ETH/USDC', 
+    version: 'v3 · 0.3%', 
+    tvl: '$159.1M', 
+    vol1d: '$39.5M', 
+    vol30d: '$2.2B', 
+    ratio: '0.25', 
+    apr: '22.64%', 
+    icons: [
+      'https://cryptologos.cc/logos/ethereum-eth-logo.png?v=040', 
+      'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040'
+    ] 
+  }
+];
+
+// Market Data (Volume, Market Cap) සඳහා
+export const fetchMarketData = async () => {
+  try {
+    const response = await fetch(
+      'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,tether,usd-coin,chainlink,uniswap,dai,matic-network,solana,cardano'
+    );
+    const data = await response.json();
+    const marketData = {};
+    data.forEach(coin => {
+      marketData[coin.symbol.toUpperCase()] = {
+        volume: coin.total_volume,
+        marketCap: coin.market_cap,
+        priceChange: coin.price_change_percentage_24h
+      };
+    });
+    return marketData;
+  } catch (error) {
+    console.error("Error fetching market data:", error);
+    return {};
+  }
+};
