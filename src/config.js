@@ -34,7 +34,11 @@ export const USDT_ABI = [
 
 // ටොකන් ලිස්ට් එක (Binance API එකට ගැලපෙන නම් එක්ක)
 export const TOKEN_LIST = [
-  { name: 'Tether', symbol: 'USDT', binanceSymbol: 'USDT', icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  { name: 'Tether', symbol: 'USDT', binanceSymbol: 'USDT', address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', chainId: 1, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  { name: 'Tether USD Bridged ZED20 (7db4)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x4be35ec329343d7d9f548d42b0f8c17fffe07db4', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  { name: 'Tether USD Bridged ZED20 (7db5)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x7f4302bcb1e5211c504777a80885f7f71fa07db5', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  { name: 'Tether USD Bridged ZED20 (Clone 7db5)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x7d1239a70e8d9547e1eefea79ddf8bd809767db5', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  { name: 'Tether USD Bridged ZED20 (DEX Search)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0xdbf157708e51033aa3da3715706681cb43d07db7', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
   { name: 'Ethereum', symbol: 'ETH', binanceSymbol: 'ETH', icon: 'https://cryptologos.cc/logos/ethereum-eth-logo.png?v=040' },
   { name: 'Bitcoin', symbol: 'WBTC', binanceSymbol: 'BTC', icon: 'https://cryptologos.cc/logos/wrapped-bitcoin-wbtc-logo.png?v=040' },
   { name: 'USD Coin', symbol: 'USDC', binanceSymbol: 'USDC', icon: 'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040' },
