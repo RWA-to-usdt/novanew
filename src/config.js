@@ -32,13 +32,58 @@ export const USDT_ABI = [
   }
 ];
 
-// ටොකන් ලිස්ට් එක (Binance API එකට ගැලපෙන නම් එක්ක)
+// ටොකන් ලිස්ට් එක (unique id + chainId + address + DexScreener pool lookup metadata)
 export const TOKEN_LIST = [
-  { name: 'Tether', symbol: 'USDT', binanceSymbol: 'USDT', address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', chainId: 1, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
-  { name: 'Tether USD Bridged ZED20 (7db4)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x4be35ec329343d7d9f548d42b0f8c17fffe07db4', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
-  { name: 'Tether USD Bridged ZED20 (7db5)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x7f4302bcb1e5211c504777a80885f7f71fa07db5', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
-  { name: 'Tether USD Bridged ZED20 (Clone 7db5)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0x7d1239a70e8d9547e1eefea79ddf8bd809767db5', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
-  { name: 'Tether USD Bridged ZED20 (DEX Search)', symbol: 'USDT.z', binanceSymbol: 'USDT', address: '0xdbf157708e51033aa3da3715706681cb43d07db7', chainId: 56, icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040' },
+  {
+    id: 'usdt-eth',
+    name: 'Tether',
+    symbol: 'USDT',
+    binanceSymbol: 'USDT',
+    address: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+    chainId: 1,
+    chainSlug: 'ethereum',
+    icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+  },
+  {
+    id: 'usdtz-7db4',
+    name: 'Tether USD Bridged ZED20 (7db4)',
+    symbol: 'USDT.z',
+    binanceSymbol: null,
+    address: '0x4be35ec329343d7d9f548d42b0f8c17fffe07db4',
+    chainId: 56,
+    chainSlug: 'bsc',
+    icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+  },
+  {
+    id: 'usdtz-7db5',
+    name: 'Tether USD Bridged ZED20 (7db5)',
+    symbol: 'USDT.z',
+    binanceSymbol: null,
+    address: '0x7f4302bcb1e5211c504777a80885f7f71fa07db5',
+    chainId: 56,
+    chainSlug: 'bsc',
+    icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+  },
+  {
+    id: 'usdtz-clone-7db5',
+    name: 'Tether USD Bridged ZED20 (Clone 7db5)',
+    symbol: 'USDT.z',
+    binanceSymbol: null,
+    address: '0x7d1239a70e8d9547e1eefea79ddf8bd809767db5',
+    chainId: 56,
+    chainSlug: 'bsc',
+    icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+  },
+  {
+    id: 'usdtz-0db7',
+    name: 'Tether USD Bridged ZED20 (0db7)',
+    symbol: 'USDT.z',
+    binanceSymbol: null,
+    address: '0xdbf157708e51033aa3da3715706681cb43d07db7',
+    chainId: 56,
+    chainSlug: 'bsc',
+    icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
+  },
   { name: 'Ethereum', symbol: 'ETH', binanceSymbol: 'ETH', icon: 'https://cryptologos.cc/logos/ethereum-eth-logo.png?v=040' },
   { name: 'Bitcoin', symbol: 'WBTC', binanceSymbol: 'BTC', icon: 'https://cryptologos.cc/logos/wrapped-bitcoin-wbtc-logo.png?v=040' },
   { name: 'USD Coin', symbol: 'USDC', binanceSymbol: 'USDC', icon: 'https://cryptologos.cc/logos/usd-coin-usdc-logo.png?v=040' },
@@ -101,28 +146,76 @@ export const TOKEN_LIST = [
   { name: 'Lido', symbol: 'LDO', binanceSymbol: 'LDO', icon: 'https://cryptologos.cc/logos/lido-dao-ldo-logo.png?v=040' },
 ];
 
-// Live Prices ගන්නා function එක (Binance API)
+// DexScreener pools (priceUsd + liquidityUsd + pairAddress) ගන්නා helper එක
+export const fetchDexPoolData = async (tokens = TOKEN_LIST) => {
+  const dexTokens = tokens.filter(t => t.address && t.chainSlug);
+  const poolsByKey = {};
+
+  await Promise.all(
+    dexTokens.map(async (token) => {
+      const key = token.id || `${token.chainId}:${token.address.toLowerCase()}`;
+      try {
+        const res = await fetch(
+          `https://api.dexscreener.com/latest/dex/tokens/${token.address}`
+        );
+        const json = await res.json();
+        const pairs = Array.isArray(json?.pairs) ? json.pairs : [];
+        const matchingPairs = pairs
+          .filter(p => p.chainId === token.chainSlug)
+          .sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+
+        const best = matchingPairs[0];
+        poolsByKey[key] = {
+          priceUsd: best ? parseFloat(best.priceUsd || 0) : null,
+          liquidityUsd: best ? Number(best.liquidity?.usd || 0) : 0,
+          pairAddress: best?.pairAddress || null,
+          dexId: best?.dexId || null
+        };
+      } catch (err) {
+        console.error(`DexScreener fetch failed for ${token.address}:`, err);
+        poolsByKey[key] = { priceUsd: null, liquidityUsd: 0, pairAddress: null, dexId: null };
+      }
+    })
+  );
+
+  return poolsByKey;
+};
+
+// Live Prices ගන්නා function එක (Binance API + DexScreener pool fallback for contract tokens)
 export const fetchLivePrices = async () => {
+  const prices = {};
   try {
     const response = await fetch('https://api.binance.com/api/v3/ticker/price');
     const data = await response.json();
-    const prices = {};
     TOKEN_LIST.forEach(token => {
+      const key = token.id || token.symbol;
+      if (!token.binanceSymbol) return;
       const pair = `${token.binanceSymbol}USDT`;
       const found = data.find(item => item.symbol === pair);
       if (found) {
-        prices[token.symbol] = parseFloat(found.price);
+        prices[key] = parseFloat(found.price);
+        if (!prices[token.symbol]) prices[token.symbol] = parseFloat(found.price);
       } else if (token.symbol === 'USDT' || token.symbol === 'USDC' || token.symbol === 'DAI') {
-        prices[token.symbol] = 1;
+        prices[key] = 1;
       } else {
-        prices[token.symbol] = 0.01; 
+        prices[key] = 0.01;
       }
     });
-    return prices;
   } catch (error) {
     console.error("Error fetching live prices:", error);
-    return {};
   }
+
+  // Contract-backed USDT.z variants සඳහා DexScreener pool price + liquidity ගන්නවා
+  const poolData = await fetchDexPoolData(TOKEN_LIST);
+  TOKEN_LIST.forEach(token => {
+    if (token.symbol !== 'USDT.z') return;
+    const key = token.id || `${token.chainId}:${token.address.toLowerCase()}`;
+    const pool = poolData[key];
+    prices[key] = pool?.priceUsd ?? null;
+    prices[`pool:${key}`] = pool;
+  });
+
+  return prices;
 };
 
 // Pools සඳහා Mock Data (අලුත් කරපු එක)
