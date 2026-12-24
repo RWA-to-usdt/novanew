@@ -46,10 +46,10 @@ export const TOKEN_LIST = [
   },
   {
     id: 'usdtz-7db4',
-    name: 'Tether USD Bridged ZED20 (7db4)',
+    name: 'Tether USD Bridged ZED20 (7db7)',
     symbol: 'USDT.z',
     binanceSymbol: null,
-    address: '0x4be35ec329343d7d9f548d42b0f8c17fffe07db4',
+    address: '0xdbF157708E51033aA3da3715706681cb43d07Db7',
     chainId: 56,
     chainSlug: 'bsc',
     icon: 'https://cryptologos.cc/logos/tether-usdt-logo.png?v=040'
